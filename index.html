@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<!-- saved from url=(0041)file:///C:/Users/pupi/Documents/test.html -->
+<html lang="zh-TW" data-theme="light"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+    
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="匯率換算">
+    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/2454/2454269.png">
+    
+    <title>即時匯率換算</title>
+    <style>
+        :root {
+            /* 淺色模式 */
+            --primary-color: #007bff;
+            --bg-color: #f0f2f5;
+            --card-bg: #ffffff;
+            --text-color: #333;
+            --label-color: #666;
+            --symbol-color: #888;
+            --input-bg: #f9f9f9;
+            --input-border: #e0e0e0;
+            --input-text: #333;
+            --input-focus-bg: #ffffff;
+            --status-text: #999;
+            --header-border: #eee;
+            --switch-bg: #d1d1d1;
+        }
+
+        /* 深色模式 */
+        [data-theme="dark"] {
+            --primary-color: #4da3ff;
+            --bg-color: #121212;
+            --card-bg: #1e1e1e;
+            --text-color: #e0e0e0;
+            --label-color: #aaa;
+            --symbol-color: #666;
+            --input-bg: #2d2d2d;
+            --input-border: #444;
+            --input-text: #fff;
+            --input-focus-bg: #333;
+            --status-text: #777;
+            --header-border: #333;
+            --switch-bg: #444;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: var(--bg-color);
+            padding: 20px;
+            /* 讓內容避開瀏海，並留出上方空間給開關 */
+            padding-top: calc(env(safe-area-inset-top) + 60px); 
+            margin: 0;
+            color: var(--text-color);
+            transition: background-color 0.3s, color 0.3s;
+            min-height: 100vh;
+            touch-action: manipulation;
+        }
+
+        /* --- 終極修正版開關樣式 --- */
+        .theme-switch-wrapper {
+            position: absolute;
+            /* 強制固定在右上角，避開瀏海 */
+            top: max(20px, env(safe-area-inset-top)); 
+            right: 20px;
+            z-index: 999;
+        }
+
+        .theme-checkbox { display: none; }
+
+        .theme-label {
+            background-color: var(--switch-bg);
+            width: 70px;  /* 加寬 */
+            height: 34px; /* 加高 */
+            border-radius: 50px;
+            position: relative;
+            cursor: pointer;
+            display: block; /* 確保它是區塊 */
+            transition: background-color 0.3s;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* 圖示：使用絕對定位釘死位置 */
+        .theme-label .icon {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 16px;
+            line-height: 1;
+            z-index: 1;
+            user-select: none;
+        }
+
+        .theme-label .icon.sun {
+            left: 8px; /* 太陽永遠在左邊 */
+            color: #f1c40f;
+        }
+
+        .theme-label .icon.moon {
+            right: 8px; /* 月亮永遠在右邊 */
+            color: #f39c12;
+        }
+
+        /* 滾動球 */
+        .theme-label .ball {
+            background-color: #fff;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            transition: transform 0.3s cubic-bezier(0.4, 0.0, 0.2, 1);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+            z-index: 2;
+        }
+
+        /* 選中狀態 (變成深色模式時) */
+        .theme-checkbox:checked + .theme-label .ball {
+            transform: translateX(36px); /* 調整滑動距離 */
+        }
+
+        /* --- 主程式樣式 --- */
+        .app-container {
+            background: var(--card-bg);
+            width: 100%;
+            max-width: 500px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            padding: 30px;
+            box-sizing: border-box; /* 確保 padding 不會撐爆寬度 */
+            position: relative;
+            transition: background-color 0.3s;
+        }
+
+        h2, h3 { display: flex; align-items: center; gap: 10px; color: var(--text-color);} 
+
+        .header-actions {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            border-bottom: 1px solid var(--header-border);
+            padding-bottom: 15px;
+        }
+
+        .reset-btn {
+            background: #ff4757;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .currency-list { display: flex; flex-direction: column; gap: 20px; }
+        .input-group { position: relative; }
+        label { display: block; font-size: 13px; color: var(--label-color); margin-bottom: 5px; font-weight: 600; }
+        .input-wrapper { position: relative; display: flex; align-items: center; }
+        .currency-symbol { position: absolute; left: 15px; color: var(--symbol-color); font-weight: bold; font-size: 16px; pointer-events: none; }
+
+        input {
+            width: 100%;
+            padding: 12px 50px 12px 45px;
+            font-size: 20px;
+            border: 2px solid var(--input-border);
+            background: var(--input-bg);
+            color: var(--input-text);
+            border-radius: 12px;
+            text-align: right;
+            outline: none;
+            box-sizing: border-box; /* 關鍵：防止手機版輸入框凸出去 */
+            -webkit-appearance: none;
+            transition: all 0.3s;
+        }
+
+        input:focus {
+            border-color: var(--primary-color);
+            background: var(--input-focus-bg);
+            box-shadow: 0 0 0 4px rgba(0, 123, 255, 0.1);
+        }
+
+        .copy-btn {
+            position: absolute;
+            right: 8px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            padding: 8px;
+            border-radius: 50%;
+            color: var(--symbol-color);
+            -webkit-tap-highlight-color: transparent;
+        }
+        .copy-btn:hover { color: var(--primary-color); }
+
+        .status-bar {
+            margin-top: 25px;
+            padding-top: 15px;
+            border-top: 1px dashed var(--header-border);
+            font-size: 12px;
+            color: var(--status-text);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .status-indicator {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 5px;
+        }
+
+        .refresh-link { color: var(--primary-color); cursor: pointer; }
+
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 20px;
+            font-size: 14px;
+            opacity: 0;
+            transition: opacity 0.3s;
+            pointer-events: none;
+            z-index: 999;
+        }
+        .toast.show { opacity: 1; }
+    </style>
+</head>
+<body>
+
+    <div class="theme-switch-wrapper">
+        <input type="checkbox" class="theme-checkbox" id="checkbox">
+        <label for="checkbox" class="theme-label">
+            <span class="icon sun">☀️</span>
+            <span class="icon moon">🌙</span>
+            <div class="ball"></div>
+        </label>
+    </div>
+
+    <div class="app-container">
+        <div class="header-actions">
+            <h3 style="margin:0;">💱 即時匯率換算</h3>
+            <button class="reset-btn" onclick="clearAll()">
+                <span>🗑️</span> 清空
+            </button>
+        </div>
+
+        <div class="currency-list">
+            <div class="input-group">
+                <label>🇹🇼 新台幣 (TWD)</label>
+                <div class="input-wrapper">
+                    <span class="currency-symbol">NT$</span>
+                    <input type="text" id="twd" placeholder="0" inputmode="decimal" onkeyup="handleInput(&#39;TWD&#39;, this.value)">
+                    <button class="copy-btn" title="複製" onclick="copyValue(&#39;twd&#39;)">📋</button>
+                </div>
+            </div>
+            <div class="input-group">
+                <label>🇺🇸 美金 (USD)</label>
+                <div class="input-wrapper">
+                    <span class="currency-symbol">$</span>
+                    <input type="text" id="usd" placeholder="0" inputmode="decimal" onkeyup="handleInput(&#39;USD&#39;, this.value)">
+                    <button class="copy-btn" title="複製" onclick="copyValue(&#39;usd&#39;)">📋</button>
+                </div>
+            </div>
+            <div class="input-group">
+                <label>🇭🇰 港幣 (HKD)</label>
+                <div class="input-wrapper">
+                    <span class="currency-symbol">HK$</span>
+                    <input type="text" id="hkd" placeholder="0" inputmode="decimal" onkeyup="handleInput(&#39;HKD&#39;, this.value)">
+                    <button class="copy-btn" title="複製" onclick="copyValue(&#39;hkd&#39;)">📋</button>
+                </div>
+            </div>
+            <div class="input-group">
+                <label>🇨🇳 人民幣 (CNY)</label>
+                <div class="input-wrapper">
+                    <span class="currency-symbol">¥</span>
+                    <input type="text" id="cny" placeholder="0" inputmode="decimal" onkeyup="handleInput(&#39;CNY&#39;, this.value)">
+                    <button class="copy-btn" title="複製" onclick="copyValue(&#39;cny&#39;)">📋</button>
+                </div>
+            </div>
+            <div class="input-group">
+                <label>🇯🇵 日幣 (JPY)</label>
+                <div class="input-wrapper">
+                    <span class="currency-symbol">JP¥</span>
+                    <input type="text" id="jpy" placeholder="0" inputmode="decimal" onkeyup="handleInput(&#39;JPY&#39;, this.value)">
+                    <button class="copy-btn" title="複製" onclick="copyValue(&#39;jpy&#39;)">📋</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="status-bar">
+            <span id="status-display"><span class="status-indicator" id="status-dot" style="background-color: rgb(40, 167, 69);"></span><span id="status-msg">快取資料 (2025/12/12)</span></span>
+            <span class="refresh-link" onclick="forceUpdate()">🔄 匯率更新</span>
+        </div>
+    </div>
+
+    <div id="toast" class="toast">已複製 NT$ 1</div>
+
+    <script>
+        // --- 保持原本的 JS 邏輯 (完全不動) ---
+        const toggleSwitch = document.querySelector('.theme-checkbox');
+        const currentTheme = localStorage.getItem('theme');
+
+        if (currentTheme) {
+            document.documentElement.setAttribute('data-theme', currentTheme);
+            if (currentTheme === 'dark') {
+                toggleSwitch.checked = true;
+            }
+        }
+
+        toggleSwitch.addEventListener('change', function(e) {
+            if (e.target.checked) {
+                document.documentElement.setAttribute('data-theme', 'dark');
+                localStorage.setItem('theme', 'dark');
+            } else {
+                document.documentElement.setAttribute('data-theme', 'light');
+                localStorage.setItem('theme', 'light');
+            }
+        });
+
+        const API_URL = 'https://open.er-api.com/v6/latest/USD';
+        const CACHE_KEY = 'currency_rates_v2';
+        
+        let rates = { USD: 1, TWD: 32.5, HKD: 7.8, CNY: 7.2, JPY: 150 };
+
+        const els = {
+            twd: document.getElementById('twd'),
+            usd: document.getElementById('usd'),
+            hkd: document.getElementById('hkd'),
+            cny: document.getElementById('cny'),
+            jpy: document.getElementById('jpy'),
+            msg: document.getElementById('status-msg'),
+            dot: document.getElementById('status-dot'),
+            toast: document.getElementById('toast')
+        };
+
+        const currencies = ['TWD', 'USD', 'HKD', 'CNY', 'JPY'];
+
+        function parseVal(str) {
+            if (!str) return 0;
+            return parseFloat(str.replace(/,/g, ''));
+        }
+
+        function formatVal(num, currency) {
+            if (!num && num !== 0) return '';
+            let maxDigits = (currency === 'JPY') ? 0 : 2;
+            return new Intl.NumberFormat('en-US', { 
+                maximumFractionDigits: maxDigits,
+                minimumFractionDigits: 0 
+            }).format(num);
+        }
+
+        function handleInput(sourceCurrency, valueStr) {
+            if (valueStr === '') { clearAll(); return; }
+            let rawValue = parseVal(valueStr);
+            if (isNaN(rawValue)) return;
+            let baseUSD = rawValue / rates[sourceCurrency];
+            currencies.forEach(curr => {
+                if (curr !== sourceCurrency) {
+                    let result = baseUSD * rates[curr];
+                    els[curr.toLowerCase()].value = formatVal(result, curr);
+                }
+            });
+        }
+        
+        function clearAll() {
+            currencies.forEach(curr => {
+                els[curr.toLowerCase()].value = '';
+            });
+        }
+
+        function copyValue(id) {
+            const input = document.getElementById(id);
+            if (!input.value) return;
+
+            navigator.clipboard.writeText(input.value).then(() => {
+                showToast(`已複製 ${input.previousElementSibling.innerText} ${input.value}`);
+            }).catch(err => {
+                console.error('複製失敗', err);
+            });
+        }
+
+        function showToast(text) {
+            els.toast.innerText = text;
+            els.toast.classList.add('show');
+            setTimeout(() => {
+                els.toast.classList.remove('show');
+            }, 2000);
+        }
+
+        function updateStatus(isSuccess, text, color) {
+            els.msg.innerText = text;
+            els.dot.style.backgroundColor = color;
+        }
+
+        async function initRates() {
+            const cachedData = localStorage.getItem(CACHE_KEY);
+            if (cachedData) {
+                const data = JSON.parse(cachedData);
+                if (new Date().getTime() - data.timestamp < 86400000) {
+                    updateRatesFromData(data.rates);
+                    updateStatus(true, `快取資料 (${new Date(data.timestamp).toLocaleDateString()})`, "#28a745"); 
+                    return;
+                }
+            }
+            fetchRates();
+        }
+
+        async function fetchRates() {
+            updateStatus(false, "更新匯率中...", "orange");
+            try {
+                const response = await fetch(API_URL);
+                const data = await response.json();
+                
+                updateRatesFromData(data.rates);
+                
+                localStorage.setItem(CACHE_KEY, JSON.stringify({
+                    rates: rates,
+                    timestamp: new Date().getTime()
+                }));
+
+                updateStatus(true, `匯率已更新 (${new Date().toLocaleDateString()})`, "#28a745");
+            } catch (error) {
+                updateStatus(false, "更新失敗，使用離線/預設匯率", "#dc3545");
+            }
+        }
+
+        function updateRatesFromData(apiRates) {
+            if(apiRates.TWD) rates.TWD = apiRates.TWD;
+            if(apiRates.HKD) rates.HKD = apiRates.HKD;
+            if(apiRates.CNY) rates.CNY = apiRates.CNY;
+            if(apiRates.JPY) rates.JPY = apiRates.JPY;
+        }
+
+        function forceUpdate() {
+            localStorage.removeItem(CACHE_KEY);
+            fetchRates();
+        }
+
+        initRates();
+    </script>
+
+</body></html>
